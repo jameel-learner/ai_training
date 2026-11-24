@@ -93,7 +93,7 @@ def index():
 
 @app.get("/studio")
 def studio():
-    """Friendly chat-style UI (same API as the classic terminal UI at /)."""
+    """Friendly chat-style UI (same API as the CLI / terminal UI at /)."""
     return FileResponse(BASE_DIR / "static" / "studio.html")
 
 
@@ -177,6 +177,6 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8765, help="port to listen on (default: 8765)")
     args = parser.parse_args()
     print(f"\n  Codegen Studio   http://127.0.0.1:{args.port}/studio   (friendly UI)")
-    print(f"                   http://127.0.0.1:{args.port}/         (classic terminal UI)\n")
+    print(f"                   http://127.0.0.1:{args.port}/         (CLI / terminal UI)\n")
     # Bound to localhost only: the agents can write files and run code/shell commands.
     uvicorn.run(app, host="127.0.0.1", port=args.port)

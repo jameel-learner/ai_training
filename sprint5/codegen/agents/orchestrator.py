@@ -115,15 +115,18 @@ def _feedback(state: OrchestratorState) -> str:
 BLOCK_RE = re.compile(
     r"^<{5,9} ?SEARCH[ \t]*\n(.*?)^={5,9}[ \t]*\n(.*?)^>{5,9} ?REPLACE[ \t]*$", re.S | re.M
 )
+# Marker lines are built at runtime so the literal git-conflict markers never appear in this
+# source file (VS Code would otherwise flag them as a merge conflict).
+_SEARCH, _DIVIDER, _REPLACE = "<" * 7 + " SEARCH", "=" * 7, ">" * 7 + " REPLACE"
 EDIT_FORMAT = """Reply in exactly this format and nothing else:
 
 EXPLANATION: <one line describing the change>
 
-<<<<<<< SEARCH
+""" + _SEARCH + """
 <exact lines copied from the current file>
-=======
+""" + _DIVIDER + """
 <the new lines that replace them>
->>>>>>> REPLACE
+""" + _REPLACE + """
 
 Use one block per change (as many blocks as needed). Rules for blocks:
 - SEARCH must be copied character-for-character from the current file, including indentation,

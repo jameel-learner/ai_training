@@ -67,7 +67,7 @@ Then open **http://127.0.0.1:9000**.
 | Address | Interface |
 |---|---|
 | `http://127.0.0.1:<port>/studio` | **Studio**: a friendly chat-style interface with a conversation sidebar, a mode picker, collapsible steps and an approval card (see §3a) |
-| `http://127.0.0.1:<port>/` | **Classic**: the terminal-style interface with slash commands (see §3) |
+| `http://127.0.0.1:<port>/` | **CLI**: the terminal-style interface with slash commands (see §3). Use the **studio ↗** button or `/studio` to switch to Studio. |
 
 Both use the same API, workspace and rules, so you can switch between them freely.
 
@@ -124,6 +124,9 @@ The UI looks like a terminal: a scrolling log, a `>` prompt at the bottom, and a
 | `Esc` | Interrupt the running request |
 | `1` / `2` | Approve or reject when agent mode is waiting for your decision and the prompt is empty |
 
+### Switching to Studio
+The **studio ↗** button in the top-right corner, the link in the welcome box, or the `/studio` command opens the Studio interface at `/studio`. Both interfaces share the same backend, workspace and rules.
+
 ### Files panel
 The **files** button in the top-right corner, or `/files`, opens a panel listing every file in the workspace. Click a file to show its contents in the log. The panel refreshes after every run.
 
@@ -144,7 +147,8 @@ The **files** button in the top-right corner, or `/files`, opens a panel listing
 | `/history` | *(agent)* "Time travel": list every checkpoint of the last agent run |
 | `/files` | Show or hide the workspace file panel |
 | `/cat <path>` | Print a workspace file in the log |
-| `/reset-sample [folder]` | With a folder name, e.g. `/reset-sample try1`, **delete everything inside** `workspace/<folder>/` and keep the empty folder. The UI asks you to confirm first. With no folder, restore `workspace/sample_project` from `sample_project_template/`. |
+| `/reset-sample [folder]` | With a folder name, e.g. `/reset-sample try1`, **delete everything inside** `workspace/<folder>/` and keep the empty folder. With no folder, restore `workspace/sample_project` from `sample_project_template/`. The UI asks you to confirm either way. |
+| `/studio` | Switch to the Studio interface (`/studio`) |
 
 The command toggles (`/shell`, `/review`, `/parallel`) work without an argument and flip the current value.
 
