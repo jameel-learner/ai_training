@@ -1,0 +1,5 @@
+streamlit>=1.52  # st.components.v2 (audio player)
+openai>=1.40
+langgraph>=0.2
+python-dotenv
+requests
