@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
+import string
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -61,6 +63,11 @@ with st.sidebar:
         help="Legacy = LLMChain & friends from langchain_classic. LCEL = the modern pipe syntax.",
     )
     style = style or "LCEL"
+    show_prompts = st.toggle(
+        "Show filled prompts",
+        value=True,
+        help="Show each prompt template with its runtime values filled in, exactly as sent to the model.",
+    )
 
 
 @st.cache_resource(show_spinner=False)
@@ -80,6 +87,43 @@ def get_llm(model: str, api_key: str, temperature: float, max_tokens: int):
 # ---------------------------------------------------------------------------
 # Streaming helpers
 # ---------------------------------------------------------------------------
+# ---------------------------------------------------------------------------
+# Prompt inspector: template + runtime values -> the exact text the model gets
+# ---------------------------------------------------------------------------
+def values_from_filled(template: str, filled: str) -> dict[str, str]:
+    """Recover each {variable}'s runtime value by matching the template against the filled text."""
+    pattern, seen = "", []
+    for literal, field, _, _ in string.Formatter().parse(template):
+        pattern += re.escape(literal)
+        if field:
+            pattern += f"(?P={field})" if field in seen else f"(?P<{field}>.*?)"
+            seen.append(field)
+    match = re.fullmatch(pattern, filled, re.S)
+    return match.groupdict() if match else {}
+
+
+def show_prompt(template: str, messages: list, values: dict | None = None) -> None:
+    """Expander with the filled prompt, the raw template and the runtime values."""
+    if not show_prompts:
+        return
+    filled = "\n\n".join(str(m.content) for m in messages)
+    values = values if values is not None else values_from_filled(template, filled)
+    roles = ", ".join(m.type for m in messages)
+    with st.expander("Prompt sent to the model", icon=":material/description:"):
+        filled_tab, template_tab, values_tab = st.tabs(["Filled prompt", "Template", "Runtime values"])
+        with filled_tab:
+            st.code(filled, language=None, wrap_lines=True)
+            st.caption(f"Sent as {len(messages)} message(s): `{roles}`. `{{variables}}` replaced with runtime values.")
+        with template_tab:
+            st.code(template, language=None, wrap_lines=True)
+            st.caption("The reusable template; `{...}` are placeholders.")
+        with values_tab:
+            if values:
+                st.table({"variable": [f"{{{k}}}" for k in values], "runtime value": [str(v) for v in values.values()]})
+            else:
+                st.caption("No variables.")
+
+
 class StreamToStreamlit(BaseCallbackHandler):
     """Writes tokens from legacy chains into Streamlit as they arrive.
 
@@ -88,9 +132,10 @@ class StreamToStreamlit(BaseCallbackHandler):
     Runs are keyed by run_id, so batched calls (.apply) never mix their tokens.
     """
 
-    def __init__(self, container, labels: list[str] | None = None):
+    def __init__(self, container, labels: list[str] | None = None, templates: list[str] | None = None):
         self.container = container
         self.labels = list(labels or [])
+        self.templates = list(templates or [])
         self.runs: dict[UUID, dict[str, Any]] = {}
 
     def on_chat_model_start(self, serialized, messages, *, run_id: UUID, **kwargs: Any) -> None:
@@ -98,6 +143,10 @@ class StreamToStreamlit(BaseCallbackHandler):
             box = st.container(border=True)
         if self.labels:
             box.markdown(f"**{self.labels.pop(0)}**")
+        if self.templates:
+            # `messages` is what LangChain actually sends: the template with values filled in
+            with box:
+                show_prompt(self.templates.pop(0), messages[0])
         self.runs[run_id] = {"slot": box.empty(), "text": ""}
 
     def on_llm_new_token(self, token: str, *, run_id: UUID, **kwargs: Any) -> None:
@@ -112,10 +161,17 @@ class StreamToStreamlit(BaseCallbackHandler):
             run["slot"].markdown(run["text"])
 
 
-def stream_legacy(chain, inputs: dict, labels: list[str] | None = None) -> dict:
-    """Invoke a legacy chain while streaming each of its LLM calls."""
-    handler = StreamToStreamlit(st.container(), labels)
+def stream_legacy(chain, inputs: dict, labels: list[str] | None = None, templates: list[str] | None = None) -> dict:
+    """Invoke a legacy chain while streaming each of its LLM calls (one template per call)."""
+    handler = StreamToStreamlit(st.container(), labels, templates)
     return chain.invoke(inputs, config={"callbacks": [handler]})
+
+
+def show_lcel_prompt(chain, inputs: dict) -> None:
+    """Fill the chain's first step (the prompt template) with the inputs, as chain.stream() will."""
+    prompt = chain.first
+    values = {k: inputs[k] for k in prompt.input_variables}
+    show_prompt(prompt.messages[0].prompt.template, prompt.format_messages(**values), values)
 
 
 def stream_lcel(chain, inputs: dict, label: str | None = None) -> str:
@@ -123,6 +179,7 @@ def stream_lcel(chain, inputs: dict, label: str | None = None) -> str:
     with st.container(border=True):
         if label:
             st.markdown(f"**{label}**")
+        show_lcel_prompt(chain, inputs)
         return str(st.write_stream(chain.stream(inputs)))
 
 
@@ -195,7 +252,7 @@ with simple_tab:
             from langchain_classic.chains import LLMChain
 
             chain = LLMChain(llm=llm, prompt=PromptTemplate(input_variables=["topic"], template=story_template))
-            stream_legacy(chain, {"topic": topic}, ["Generated story"])
+            stream_legacy(chain, {"topic": topic}, ["Generated story"], [story_template])
         else:
             chain = ChatPromptTemplate.from_template(story_template) | llm | StrOutputParser()
             stream_lcel(chain, {"topic": topic}, "Generated story")
@@ -256,6 +313,7 @@ with simple_seq_tab:
                 SimpleSequentialChain(chains=[idea_chain, slogan_chain]),
                 {"input": industry},
                 ["Step 1 - business idea", "Step 2 - marketing slogan"],
+                [idea_template, slogan_template],
             )
         else:
             idea_chain = ChatPromptTemplate.from_template(idea_template) | llm | StrOutputParser()
@@ -323,7 +381,7 @@ with seq_tab:
                 input_variables=["product_name", "target_market"],
                 output_variables=["market_analysis", "pricing_strategy", "business_plan"],
             )
-            stream_legacy(seq, inputs, labels)
+            stream_legacy(seq, inputs, labels, [analysis_t, pricing_t, plan_t])
         else:
             state = dict(inputs)
             for key, template, label in zip(
@@ -361,7 +419,7 @@ with parser_tab:
             from langchain_classic.chains import LLMChain
 
             chain = LLMChain(llm=llm, prompt=PromptTemplate.from_template(list_t), output_parser=ListOutputParser())
-            ideas = stream_legacy(chain, inputs, ["Raw model output (streaming)"])["text"]
+            ideas = stream_legacy(chain, inputs, ["Raw model output (streaming)"], [list_t])["text"]
         else:
             raw = stream_lcel(
                 ChatPromptTemplate.from_template(list_t) | llm | StrOutputParser(), inputs, "Raw model output (streaming)"
@@ -401,13 +459,15 @@ with batch_tab:
             from langchain_classic.chains import LLMChain
 
             chain = LLMChain(llm=llm, prompt=PromptTemplate.from_template(story_template))
-            chain.apply([{"topic": t} for t in topics], callbacks=[StreamToStreamlit(st.container(), topics)])
+            chain.apply([{"topic": t} for t in topics], callbacks=[StreamToStreamlit(st.container(), topics, [story_template] * len(topics))])
         else:
             chain = ChatPromptTemplate.from_template(story_template) | llm | StrOutputParser()
             slots = []
             for t in topics:
                 box = st.container(border=True)
                 box.markdown(f"**{t}**")
+                with box:
+                    show_lcel_prompt(chain, {"topic": t})
                 slots.append(box.empty())
 
             async def stream_one(topic: str, slot) -> None:
