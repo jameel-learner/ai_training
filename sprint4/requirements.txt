@@ -1,0 +1,30 @@
+# Shared requirements for every Sprint 4 Streamlit app.
+# Install into the repo-root virtual environment:
+#   .venv\Scripts\python.exe -m pip install -r sprint4\requirements.txt
+
+streamlit>=1.57
+python-dotenv
+
+# LangChain core + OpenRouter (OpenAI-compatible) chat models
+langchain
+langchain-core
+langchain-classic
+langchain-openai
+langchain-community
+langchain-text-splitters
+langgraph
+
+# Agentic RAG
+langchain-huggingface
+sentence-transformers
+faiss-cpu
+tavily-python
+wikipedia
+arxiv
+pypdf
+
+# Resume analyzer
+reportlab
+scikit-learn
+matplotlib
+pandas

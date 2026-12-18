@@ -1,17 +1,70 @@
-# Python bytecode cache (any directory)
+# ---------------------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------------------
 __pycache__/
 *.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
 # Virtual environments (any directory)
 .venv/
+venv/
+env/
 
-# Generated workspace projects
+# ---------------------------------------------------------------------------
+# Secrets - never commit keys. Example templates (.env.example) stay tracked.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+**/.streamlit/secrets.toml
+credentials.json
+token.json
+
+# Claude Code: personal settings stay local (shared .claude/settings.json is fine)
+.claude/settings.local.json
+
+# ---------------------------------------------------------------------------
+# Jupyter
+# ---------------------------------------------------------------------------
+.ipynb_checkpoints/
+
+# ---------------------------------------------------------------------------
+# Generated data and app output
+# ---------------------------------------------------------------------------
+# sprint4 resume analyzer: mock Gmail drafts
+sprint4/resume_analyzer/drafts/
+*.eml
+
+# Local databases, vector stores, model caches
+*.db
+*.sqlite
+*.sqlite3
+faiss_index/
+chroma/
+.cache/
+
+# sprint5 codegen: generated workspace projects
 sprint5/codegen/workspace/
 
-# Secrets
-.env
+# Stray empty files created by accidental shell redirects in sprint1/day04
+sprint1/day04/StoryState
+sprint1/day04/dict
+sprint1/day04/str
 
-# Streamlit secrets
-.streamlit/secrets.toml
-sprint1/day04/.ipynb_checkpoints/multimodal_chatbot_walkthrough-checkpoint.ipynb
-sprint1/day04/.ipynb_checkpoints/README-checkpoint.md
+# ---------------------------------------------------------------------------
+# Logs, OS and editor files
+# ---------------------------------------------------------------------------
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
